@@ -50,7 +50,9 @@ services:
     environment:
       POSTGRES_DB: shared_brain
       POSTGRES_USER: brain
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-brain_secret}
+      # Required: compose refuses to start until POSTGRES_PASSWORD is set in .env
+      # (use the same password in POSTGRES_URL).
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (and the same password in POSTGRES_URL)}
     volumes:
       - ./data/postgres:/var/lib/postgresql/data
     restart: unless-stopped

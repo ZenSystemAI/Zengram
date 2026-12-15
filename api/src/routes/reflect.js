@@ -6,6 +6,7 @@ import { isKeywordSearchAvailable, keywordSearch } from '../services/keyword-sea
 import { reciprocalRankFusion } from '../services/rrf.js';
 import { getPoints } from '../services/pgvector.js';
 import { parseReflectionResponse, attachReflectionCitations } from '../services/reflect-utils.js';
+import { formatMemoriesXml } from '../services/research-retrieval.js';
 import { logError } from '../lib/log.js';
 
 export const reflectRouter = Router();
@@ -113,10 +114,8 @@ reflectRouter.post('/', async (req, res) => {
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
-    const memoriesText = memories.map(m => {
-      const p = m.payload;
-      return `<memory id="${m.id}" type="${p.type}" agent="${escapeXml(p.source_agent || '')}" client="${escapeXml(p.client_id || '')}" created="${p.created_at}">\n${escapeXml(p.text || '')}\n</memory>`;
-    }).join('\n\n');
+    // Shared with /research: every attribute and the text are escaped.
+    const memoriesText = formatMemoriesXml(memories);
 
     const prompt = REFLECT_PROMPT + escapeXml(topic) + '\n\nMEMORIES:\n' + memoriesText;
     const responseText = await complete(prompt, { temperature: 0.2 });

@@ -14,7 +14,8 @@
 # Clone and configure
 cd /path/to/zengram
 cp .env.example .env
-# Edit .env — at minimum set BRAIN_API_KEY and an embedding key
+# Edit .env — at minimum set BRAIN_API_KEY, an embedding key and POSTGRES_PASSWORD
+# (the same password goes in POSTGRES_URL)
 
 # Start core services (Postgres + API)
 docker-compose up -d
@@ -29,7 +30,8 @@ curl http://localhost:8084/health
 ```bash
 # .env (Postgres is the only structured/vector backend):
 # STRUCTURED_STORE=postgres
-# POSTGRES_URL=postgresql://brain:brain_secret@zengram-postgres:5432/shared_brain
+# POSTGRES_PASSWORD=<your Postgres password>
+# POSTGRES_URL=postgresql://brain:<your Postgres password>@zengram-postgres:5432/shared_brain
 
 # Restart API to pick up changes
 docker-compose restart memory-api
@@ -272,7 +274,8 @@ When rate-limited, the API returns `429` with a `Retry-After` header.
 The auth middleware tracks failed authentication attempts per IP:
 - After 10 failures within 60 seconds, the IP is blocked with `429`
 - Uses timing-safe comparison to prevent timing attacks
-- Failed attempt records are cleaned up every 5 minutes
+- Failed attempt records are cleaned up every 5 minutes, and at most 10,000 addresses are tracked at once (the oldest record is dropped first)
+- Behind a reverse proxy, set `TRUST_PROXY` (hop count or proxy addresses) so the IP is the client address the proxy recorded
 
 ## Log Prefixes
 

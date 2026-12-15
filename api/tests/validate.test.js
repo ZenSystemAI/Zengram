@@ -193,3 +193,63 @@ describe('validateMemoryInput — composite', () => {
     assert.ok(err.includes('metadata'));
   });
 });
+
+// ---------------------------------------------------------------------------
+// 8. valid_from / valid_to: ISO 8601 timestamps with a real calendar date
+// ---------------------------------------------------------------------------
+
+describe('validateMemoryInput — valid_from and valid_to', () => {
+  const valid = {
+    type: 'fact',
+    content: 'The API listens on port 8084',
+    source_agent: 'claude-code',
+  };
+
+  const refused = ['March 7, 2026', '2026-02-30', '2026-13-01', 1765800000000, '', '2026-03-07T25:00:00Z'];
+  const accepted = [
+    '2026-03-07',
+    '2026-03-07T10:00',
+    '2026-03-07T10:00:00',
+    '2026-03-07 10:00:00',
+    '2026-03-07T10:00:00Z',
+    '2026-03-07T10:00:00.123Z',
+    '2026-03-07T10:00:00+05:00',
+    '2026-03-07T10:00:00-0400',
+    '2024-02-29T00:00:00Z',
+  ];
+
+  for (const field of ['valid_from', 'valid_to']) {
+    it(`refuses a ${field} that is not an ISO 8601 timestamp with a real date`, () => {
+      for (const value of refused) {
+        assert.equal(
+          validateMemoryInput({ ...valid, [field]: value }),
+          `${field} must be a valid ISO 8601 timestamp`,
+          String(value),
+        );
+      }
+    });
+
+    it(`accepts a ${field} in each ISO 8601 form`, () => {
+      for (const value of accepted) {
+        assert.equal(validateMemoryInput({ ...valid, [field]: value }), null, value);
+      }
+    });
+
+    it(`treats a null or missing ${field} as not provided`, () => {
+      assert.equal(validateMemoryInput({ ...valid, [field]: null }), null);
+      assert.equal(validateMemoryInput({ ...valid, [field]: undefined }), null);
+    });
+  }
+
+  it('still requires valid_from before valid_to', () => {
+    assert.equal(validateMemoryInput({
+      ...valid, valid_from: '2026-03-07T10:00:00Z', valid_to: '2026-03-08',
+    }), null);
+    assert.equal(validateMemoryInput({
+      ...valid, valid_from: '2026-03-08', valid_to: '2026-03-07T10:00:00Z',
+    }), 'valid_from must be before valid_to');
+    assert.equal(validateMemoryInput({
+      ...valid, valid_from: '2026-03-07T10:00:00Z', valid_to: '2026-03-07T10:00:00Z',
+    }), 'valid_from must be before valid_to');
+  });
+});

@@ -20,7 +20,7 @@ import { initKeywordSearch, getKeywordIndexCount } from './services/keyword-sear
 import { initLLM } from './services/llm/interface.js';
 import { runConsolidation } from './services/consolidation.js';
 import { loadAliasCache } from './services/entities.js';
-import { startupConfigIssues } from './services/config-utils.js';
+import { startupConfigIssues, parseTrustProxy } from './services/config-utils.js';
 import { errorSummary } from './lib/log.js';
 
 process.on('unhandledRejection', (reason) => {
@@ -47,17 +47,11 @@ const HOST = process.env.HOST || '127.0.0.1';
 
 // Trust proxy — the failed-auth throttle keys on req.ip, which is the reverse
 // proxy's IP (MCP Hub / Cloudflare) unless Express is told to read
-// X-Forwarded-For. Off by default (direct-bind). TRUST_PROXY accepts the forms
-// Express itself accepts: 'true'/'false', a hop count, or a CSV of IPs/CIDRs
-// (or a preset like 'loopback'). Only the two scalar keywords need coercing.
-const trustProxy = process.env.TRUST_PROXY;
-if (trustProxy !== undefined && trustProxy.trim() !== '') {
-  const tp = trustProxy.trim();
-  if (tp === 'true') app.set('trust proxy', true);
-  else if (tp === 'false') app.set('trust proxy', false);
-  else if (/^\d+$/.test(tp)) app.set('trust proxy', parseInt(tp, 10));
-  else app.set('trust proxy', tp);
-}
+// X-Forwarded-For. Off by default (direct-bind). TRUST_PROXY takes a hop count
+// or a list of proxy addresses/CIDRs; `true` means one hop, so req.ip always
+// comes from the trusted end of the chain (see parseTrustProxy).
+const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
+if (trustProxy !== undefined) app.set('trust proxy', trustProxy);
 
 app.use(express.json({ limit: '1mb' }));
 

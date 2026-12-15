@@ -117,7 +117,8 @@ git clone https://github.com/ZenSystemAI/Zengram.git
 cd Zengram
 
 cp .env.example .env
-# Edit .env — set BRAIN_API_KEY and your embedding provider key
+# Edit .env — set BRAIN_API_KEY, your embedding provider key and POSTGRES_PASSWORD
+# (the same password goes in POSTGRES_URL)
 
 docker compose up -d
 

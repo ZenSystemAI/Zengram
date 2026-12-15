@@ -7,7 +7,8 @@ import {
   isEntityStoreAvailable, createEntity, findEntity, linkEntityToMemory, createRelationship,
 } from '../services/stores/interface.js';
 import { scrubCredentials, scrubObject, contentHash as hashContent } from '../services/scrub.js';
-import { validateMemoryInput, validateNoToolCallControlMarkup } from '../middleware/validate.js';
+import { validateNoToolCallControlMarkup } from '../middleware/validate.js';
+import { toExportRecord, validateImportRecord } from '../services/export-utils.js';
 import { requestHasOperatorApproval, isInvalidIsoTimestampParam, isInvalidStringParam } from '../services/request-utils.js';
 import { extractEntities, linkExtractedEntities } from '../services/entities.js';
 import { isKeywordSearchAvailable, indexMemory } from '../services/keyword-search.js';
@@ -60,37 +61,7 @@ exportRouter.get('/', async (req, res) => {
         }
         if (memories.length >= limit) continue;
 
-        const p = point.payload || {};
-        memories.push({
-          id: point.id,
-          content: p.text || p.content || '',
-          type: p.type,
-          key: p.key || null,
-          subject: p.subject || null,
-          client_id: p.client_id || null,
-          knowledge_category: p.knowledge_category || null,
-          category: p.category || null,
-          source_agent: p.source_agent || null,
-          importance: p.importance || null,
-          confidence: p.confidence || null,
-          access_count: p.access_count || 0,
-          active: p.active !== undefined ? p.active : true,
-          supersedes: p.supersedes || null,
-          superseded_by: p.superseded_by || null,
-          superseded_at: p.superseded_at || null,
-          deleted_at: p.deleted_at || null,
-          deletion_reason: p.deletion_reason || null,
-          entities: p.entities || [],
-          created_at: p.created_at || null,
-          last_accessed_at: p.last_accessed_at || null,
-          valid_from: p.valid_from || null,
-          valid_to: p.valid_to || null,
-          observed_by: p.observed_by || [],
-          observation_count: p.observation_count || 0,
-          consolidated: p.consolidated || false,
-          metadata: p.metadata || null,
-          content_hash: p.content_hash || null,
-        });
+        memories.push(toExportRecord(point));
       }
 
       scrollOffset = result.next_page_offset || null;
@@ -149,40 +120,14 @@ exportRouter.post('/import', async (req, res) => {
 
       for (const record of batch) {
         try {
-          const rawContent = record.content || record.text || '';
-          if (!rawContent) {
+          // Same rules as POST /memory (control markup included), plus a
+          // shape check of every other field import stores (export-utils.js).
+          if (validateImportRecord(record)) {
             errors++;
             continue;
           }
 
-          // Validate with the full POST /memory rule set (previously only a
-          // 5-field subset ran, letting malformed entities/confidence/
-          // observed_by slip through into the payload).
-          const validationError = validateMemoryInput({
-            type: record.type || 'event',
-            content: rawContent,
-            source_agent: record.source_agent || 'import',
-            importance: record.importance,
-            client_id: record.client_id,
-            knowledge_category: record.knowledge_category,
-            metadata: record.metadata,
-            key: record.key,
-            subject: record.subject,
-            status_value: record.status_value,
-            valid_from: record.valid_from,
-            valid_to: record.valid_to,
-          }, { allowToolCallControlMarkup: true });
-          if (validationError) {
-            errors++;
-            continue;
-          }
-
-          // Shape guards for fields exported-format passes through untyped.
-          if (record.entities !== undefined && !Array.isArray(record.entities)) { errors++; continue; }
-          if (record.observed_by !== undefined && !Array.isArray(record.observed_by)) { errors++; continue; }
-          if (record.confidence !== undefined && typeof record.confidence !== 'number') { errors++; continue; }
-          if (record.access_count !== undefined && typeof record.access_count !== 'number') { errors++; continue; }
-
+          const rawContent = record.content || record.text;
           const content = scrubCredentials(rawContent);
 
           const contentHash = hashContent(content);
@@ -211,7 +156,7 @@ exportRouter.post('/import', async (req, res) => {
             category: record.category || 'episodic',
             source_agent: record.source_agent || 'import',
             importance: record.importance || 'medium',
-            confidence: record.confidence !== undefined ? record.confidence : 1.0,
+            confidence: record.confidence ?? 1.0,
             access_count: record.access_count || 0,
             active: record.active !== undefined ? record.active : true,
             supersedes: record.supersedes || null,

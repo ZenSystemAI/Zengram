@@ -22,7 +22,7 @@ A single admin key (`BRAIN_API_KEY`) authenticates every caller. Agent identity 
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `TRUST_PROXY` | (unset) | Express `trust proxy` setting (`true`/`false`, hop count, or IP/CIDR list). Set when running behind a reverse proxy so the failed-auth IP throttle keys on the real client IP. |
+| `TRUST_PROXY` | (unset) | Proxies in front of the API, for Express `trust proxy`: a hop count, or a comma-separated list of proxy addresses/CIDRs (or the presets `loopback`, `linklocal`, `uniquelocal`). `true` means one hop and `false` turns it off; any other value stops the API at startup. Set when running behind a reverse proxy so the failed-auth IP throttle keys on the real client IP, read from the proxy's end of `X-Forwarded-For`. A hop count trusts whatever connects directly, so when the API port is reachable by more than the proxy, list the proxy's address instead. |
 
 ## Rate Limiting
 
@@ -32,7 +32,7 @@ A single admin key (`BRAIN_API_KEY`) authenticates every caller. Agent identity 
 | `RATE_LIMIT_READS` | `120` | Max read requests (GET) per minute per API key |
 | `RATE_LIMIT_CONSOLIDATION` | `10` | Max consolidation + research runs per hour per API key |
 
-`POST /consolidate` and `POST /research` share the consolidation bucket (both run LLM loops), so they can't be hammered like ordinary writes.
+`POST /consolidate` and `POST /research` share the consolidation bucket (both run LLM loops), so they can't be hammered like ordinary writes. Paths are classified the way Express routes them: in any letter case and with or without a trailing slash.
 
 ## Vector Store
 
@@ -87,7 +87,7 @@ Dimensions are auto-detected from the model on first embed.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `POSTGRES_URL` | (required) | Connection string: `postgresql://user:pass@host:5432/dbname` |
-| `POSTGRES_PASSWORD` | `brain_secret` | Used by docker-compose for the Postgres container |
+| `POSTGRES_PASSWORD` | (required) | Password of the Postgres container. `docker compose` refuses to start without it; use the same password in `POSTGRES_URL`. |
 | `PGPOOL_MAX` | `10` | Max connections per `pg.Pool` (applies to both the vector-store and structured-store pools) |
 | `PG_STATEMENT_TIMEOUT_MS` | `30000` | Per-connection `statement_timeout` in ms |
 
