@@ -1,5 +1,7 @@
 // Input validation middleware and helpers for memory API
 
+import { isValidIsoTimestamp } from '../services/request-utils.js';
+
 const AGENT_NAME_REGEX = /^[a-zA-Z0-9_-]{1,64}$/;
 const VALID_TYPES = ['event', 'fact', 'decision', 'status'];
 const VALID_IMPORTANCE = ['critical', 'high', 'medium', 'low'];
@@ -102,14 +104,17 @@ function validateClientId(clientId) {
   return validateStringField(clientId, 'client_id', 64);
 }
 
+// valid_from and valid_to are stored as sent and compared as text by at_time
+// search, so only an ISO 8601 timestamp with a real calendar date is accepted.
+// null and undefined mean not provided.
 function validateTemporalFields(valid_from, valid_to) {
   if (valid_from !== undefined && valid_from !== null) {
-    if (typeof valid_from !== 'string' || isNaN(Date.parse(valid_from))) {
+    if (!isValidIsoTimestamp(valid_from)) {
       return 'valid_from must be a valid ISO 8601 timestamp';
     }
   }
   if (valid_to !== undefined && valid_to !== null) {
-    if (typeof valid_to !== 'string' || isNaN(Date.parse(valid_to))) {
+    if (!isValidIsoTimestamp(valid_to)) {
       return 'valid_to must be a valid ISO 8601 timestamp';
     }
   }

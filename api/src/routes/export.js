@@ -156,7 +156,7 @@ exportRouter.post('/import', async (req, res) => {
             category: record.category || 'episodic',
             source_agent: record.source_agent || 'import',
             importance: record.importance || 'medium',
-            confidence: record.confidence !== undefined ? record.confidence : 1.0,
+            confidence: record.confidence ?? 1.0,
             access_count: record.access_count || 0,
             active: record.active !== undefined ? record.active : true,
             supersedes: record.supersedes || null,

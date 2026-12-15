@@ -36,7 +36,7 @@ export function toExportRecord(point) {
     category: p.category || null,
     source_agent: p.source_agent || null,
     importance: p.importance || null,
-    confidence: p.confidence || null,
+    confidence: p.confidence ?? null,
     access_count: p.access_count || 0,
     active: p.active !== undefined ? p.active : true,
     supersedes: p.supersedes || null,
@@ -176,7 +176,7 @@ export function validateImportRecord(record) {
     || checkOptionalTimestamp(record.created_at, 'created_at')
     || (isProvided(record.category) && !VALID_CATEGORIES.includes(record.category)
       ? `category must be one of: ${VALID_CATEGORIES.join(', ')}` : null)
-    || (record.confidence !== undefined
+    || (record.confidence !== undefined && record.confidence !== null
       && (typeof record.confidence !== 'number' || !(record.confidence >= 0 && record.confidence <= 1))
       ? 'confidence must be a number from 0 to 1' : null)
     || checkOptionalCount(record.access_count, 'access_count')

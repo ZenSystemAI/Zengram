@@ -70,8 +70,8 @@ curl -X POST http://localhost:8084/memory \
 | `subject` | string | No | Status only: what this status is about (max 256 chars) |
 | `status_value` | string | No | Status only: the current value (max 256 chars) |
 | `metadata` | object | No | Arbitrary metadata (max 10KB, max 3 levels deep) |
-| `valid_from` | string | No | ISO 8601 timestamp when this fact became true |
-| `valid_to` | string | No | ISO 8601 timestamp when this fact stopped being true |
+| `valid_from` | string | No | ISO 8601 timestamp when this fact became true, such as `2026-03-07` or `2026-03-07T10:00:00Z`. Other date formats and dates that do not exist (`2026-02-30`) are refused with `400`. |
+| `valid_to` | string | No | ISO 8601 timestamp when this fact stopped being true, such as `2026-03-07` or `2026-03-07T10:00:00Z`. Other date formats and dates that do not exist (`2026-02-30`) are refused with `400`. |
 
 **Response (201 Created):**
 
@@ -370,6 +370,8 @@ curl -X POST http://localhost:8084/export/import \
 Each record is checked with the same rules as `POST /memory`, and every other field it stores has a fixed shape: `id`, `supersedes` and `superseded_by` are UUIDs; `created_at`, `last_accessed_at`, `superseded_at` and `deleted_at` are ISO 8601 timestamps; `category` is one of `semantic`, `episodic`, `procedural`; `active` and `consolidated` are booleans; `access_count` and `observation_count` are non-negative integers; `confidence` is a number from 0 to 1; `deletion_reason` is a string of at most 10,000 characters; `entities` is a list of `{name, type}` objects; `observed_by` is a list of up to 20 agent names. A field import does not read may hold only a plain value (string, number, boolean or null), and no field may contain tool-call control markup. A record that fails a check is not stored and counts in `errors`.
 
 Records written through `POST /memory` with a category of `semantic`, `episodic` or `procedural` import unchanged. Import refuses stored rows with any other category, rows that hold tool-call control markup in any field, rows whose deletion reason is not a string of at most 10,000 characters, rows whose text or metadata passed its size limit when credentials were redacted at write time, rows with an entity name over 256 characters, and facts or statuses whose `valid_from` is not before their `valid_to`.
+
+A `valid_from` or `valid_to` that is not an ISO 8601 timestamp with a real calendar date is refused, both by `POST /memory` and by import. A row stored earlier with such a value counts in the import's `errors`; correct the value and send the record again.
 
 ---
 

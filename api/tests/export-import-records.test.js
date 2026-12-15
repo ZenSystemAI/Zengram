@@ -168,6 +168,60 @@ describe('import record checks', () => {
   });
 });
 
+describe('confidence round trip', () => {
+  const withConfidence = (confidence) => ({
+    id: ID_A,
+    payload: { ...storedEvent.payload, confidence },
+  });
+  const { confidence: _omitted, ...noConfidence } = storedEvent.payload;
+
+  it('exports a stored confidence of 0 as 0 and a missing one as null', () => {
+    assert.equal(exported(withConfidence(0)).confidence, 0);
+    assert.equal(exported({ id: ID_A, payload: noConfidence }).confidence, null);
+  });
+
+  it('accepts both exported records on import', () => {
+    assert.equal(validateImportRecord(exported(withConfidence(0))), null);
+    assert.equal(validateImportRecord(exported({ id: ID_A, payload: noConfidence })), null);
+  });
+
+  it('still refuses a confidence outside 0 to 1 or not a number', () => {
+    for (const confidence of [-0.1, 1.5, '0', true]) {
+      assert.match(validateImportRecord({ ...exported(storedEvent), confidence }), /confidence/, String(confidence));
+    }
+  });
+});
+
+describe('import record valid_from and valid_to', () => {
+  const base = () => exported(storedFact);
+
+  for (const field of ['valid_from', 'valid_to']) {
+    it(`refuses a ${field} that is not an ISO 8601 timestamp with a real date`, () => {
+      for (const value of ['March 7, 2026', '2026-02-30', '2026-13-01', 1765800000000]) {
+        const record = { ...base(), valid_from: null, valid_to: null, [field]: value };
+        assert.equal(validateImportRecord(record), `${field} must be a valid ISO 8601 timestamp`, String(value));
+      }
+    });
+
+    it(`accepts a ${field} in each ISO 8601 form, null or missing`, () => {
+      for (const value of [
+        '2026-03-07', '2026-03-07T10:00', '2026-03-07 10:00:00', '2026-03-07T10:00:00Z',
+        '2026-03-07T10:00:00.123Z', '2026-03-07T10:00:00+05:00', null, undefined,
+      ]) {
+        const record = { ...base(), valid_from: null, valid_to: null, [field]: value };
+        assert.equal(validateImportRecord(record), null, String(value));
+      }
+    });
+  }
+
+  it('still requires valid_from before valid_to', () => {
+    assert.equal(
+      validateImportRecord({ ...base(), valid_from: NOW, valid_to: '2026-01-01T00:00:00Z' }),
+      'valid_from must be before valid_to',
+    );
+  });
+});
+
 // Wraps a value in `levels` arrays.
 function nest(value, levels) {
   let out = value;
@@ -217,6 +271,8 @@ function badRecords() {
     ['last_accessed_at', { ...base(), last_accessed_at: 'later' }],
     ['valid_from', { ...base(), valid_from: nest(NOW, 9) }],
     ['valid_to', { ...base(), valid_to: ['2027-01-01T00:00:00Z'] }],
+    ['valid_from (not ISO 8601)', { ...base(), valid_from: 'March 7, 2026' }],
+    ['valid_to (no such date)', { ...base(), valid_to: '2026-02-30' }],
     ['metadata', { ...base(), metadata: { deep: nest(MARKUP, 9) } }],
     ['observed_by', { ...base(), observed_by: nest(MARKUP, 9) }],
     ['observed_by (bad name)', { ...base(), observed_by: ['claude code'] }],
@@ -291,6 +347,19 @@ describe('POST /export/import record checks', () => {
     const { body, logged } = await importRecords([exported(storedFact)]);
     assert.deepEqual(body, { imported: 0, skipped: 0, errors: 1 });
     assert.ok(logged > 0, 'a valid record reaches the store step');
+  });
+
+  it('lets exported records with a confidence of 0 or null through to the store', async () => {
+    const { confidence: _omitted, ...noConfidence } = storedFact.payload;
+    const data = [
+      exported({ id: ID_B, payload: { ...storedFact.payload, confidence: 0 } }),
+      exported({ id: ID_B, payload: noConfidence }),
+    ];
+    assert.equal(data[0].confidence, 0);
+    assert.equal(data[1].confidence, null);
+    const { body, logged } = await importRecords(data);
+    assert.deepEqual(body, { imported: 0, skipped: 0, errors: 2 });
+    assert.ok(logged >= 2, 'both records reach the store step');
   });
 
   for (const [name, record] of badRecords()) {
