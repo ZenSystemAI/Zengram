@@ -40,14 +40,14 @@ describe('tool-call control-markup guard', () => {
     );
   });
 
-  it('trusted paths can bypass the guard via allowToolCallControlMarkup', () => {
-    assert.equal(validateContent('<tool_call>restore', { allowToolCallControlMarkup: true }), null);
-    assert.equal(
+  it('has no opt-out: an options argument does not turn the check off', () => {
+    assert.match(validateContent('<tool_call>restore', { allowToolCallControlMarkup: true }), /tool-call control markup/);
+    assert.match(
       validateMemoryInput(
         { type: 'event', content: '<tool_call>', source_agent: 'import' },
         { allowToolCallControlMarkup: true }
       ),
-      null
+      /tool-call control markup/
     );
   });
 });

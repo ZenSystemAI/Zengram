@@ -13,7 +13,7 @@ import { VALID_IMPORTANCE } from '../middleware/validate.js';
 import {
   parseConsolidationResponse, isLlmOutputError, isSupersedableType,
   consolidationRunStatus, consolidationJobStatus,
-  resolveContradiction, selectBacklog, mergeConnections,
+  resolveContradiction, selectBacklog, mergeConnections, formatConsolidationMemoriesXml,
 } from './consolidation-utils.js';
 import { isLlmTruncationError } from './llm/retry.js';
 import { errorSummary } from '../lib/log.js';
@@ -216,22 +216,8 @@ async function consolidateBatch(points, clientId) {
   // Collect valid IDs for output validation
   const batchIds = new Set(points.map(p => p.id));
 
-  // Format memories for the LLM — wrapped in XML tags to resist prompt injection
-  const escapeXml = (str) => str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
-
-  const memoriesText = points.map(p => {
-    const pay = p.payload;
-    const safeText = escapeXml(pay.text);
-    const safeAgent = escapeXml(pay.source_agent || '');
-    const safeClient = escapeXml(pay.client_id || '');
-    const safeKnowledgeCategory = escapeXml(pay.knowledge_category || '');
-    return `<memory id="${p.id}" type="${pay.type}" agent="${safeAgent}" client="${safeClient}" knowledge_category="${safeKnowledgeCategory}" created="${pay.created_at}">\n${safeText}\n</memory>`;
-  }).join('\n\n');
+  // Format memories for the LLM: XML tags with every attribute and the text escaped.
+  const memoriesText = formatConsolidationMemoriesXml(points);
 
   const prompt = CONSOLIDATION_PROMPT + memoriesText;
   // Low, explicit temperature — consolidation is a deterministic extraction task,

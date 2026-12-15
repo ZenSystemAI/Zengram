@@ -179,3 +179,23 @@ export function mergeConnections(existing = [], incoming = [], cap = CONNECTION_
   }
   return out;
 }
+
+const escapeXml = (value) => String(value ?? '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&apos;');
+
+/**
+ * Render a consolidation batch as the `<memory ...>` blocks the consolidation
+ * prompt reads, with every attribute and the text escaped.
+ * @param {Array<{id: string|number, payload?: Record<string, any>}>} points
+ * @returns {string}
+ */
+export function formatConsolidationMemoriesXml(points) {
+  return points.map(p => {
+    const pay = p.payload || {};
+    return `<memory id="${escapeXml(p.id)}" type="${escapeXml(pay.type)}" agent="${escapeXml(pay.source_agent || '')}" client="${escapeXml(pay.client_id || '')}" knowledge_category="${escapeXml(pay.knowledge_category || '')}" created="${escapeXml(pay.created_at)}">\n${escapeXml(pay.text)}\n</memory>`;
+  }).join('\n\n');
+}

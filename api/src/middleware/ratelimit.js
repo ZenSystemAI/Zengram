@@ -30,12 +30,22 @@ function checkLimit(apiKey, type) {
   return { limited: false };
 }
 
+// Express routes case-insensitively and accepts a trailing slash, so
+// /Consolidate and /consolidate/ reach the same handler as /consolidate.
+// Classify on the same normalized form.
+function normalizePath(path) {
+  const lower = String(path || '').toLowerCase();
+  const trimmed = lower.replace(/\/+$/, '');
+  return trimmed || '/';
+}
+
 // Classify route + method into a rate limit type
-function classifyRequest(method, path) {
-  if (path.startsWith('/consolidate') && method === 'POST') return 'consolidation';
+export function classifyRequest(method, path) {
+  const p = normalizePath(path);
+  if (p.startsWith('/consolidate') && method === 'POST') return 'consolidation';
   // /research runs an LLM loop (several completions per call) — bucket it with
   // consolidation so it can never be hammered like a normal write.
-  if (path.startsWith('/research') && method === 'POST') return 'consolidation';
+  if (p.startsWith('/research') && method === 'POST') return 'consolidation';
   if (method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE') return 'write';
   return 'read';
 }
