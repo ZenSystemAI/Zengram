@@ -9,7 +9,7 @@ import {
 } from './stores/interface.js';
 import { isKeywordSearchAvailable, indexMemory } from './keyword-search.js';
 import { loadAliasCache, addToAliasCache } from './entities.js';
-import { VALID_IMPORTANCE } from '../middleware/validate.js';
+import { VALID_IMPORTANCE, MAX_KEY_LENGTH, validateStringField } from '../middleware/validate.js';
 import {
   parseConsolidationResponse, isLlmOutputError, isSupersedableType,
   consolidationRunStatus, consolidationJobStatus,
@@ -284,6 +284,8 @@ async function consolidateBatch(points, clientId) {
   // (a) the metadata.consolidation_type tag and (b) whether source memories
   // get superseded (merged) or just flagged consolidated (summary).
   const storeConsolidatedFact = async (item, { consolidationType, supersedeSources }) => {
+    // The key comes from the model: store only one of the shape POST /memory accepts.
+    if (validateStringField(item.key, 'key', MAX_KEY_LENGTH)) return null;
     const content = scrubCredentials(item.content);
     const contentHash = hashContent(content);
 
@@ -300,12 +302,11 @@ async function consolidateBatch(points, clientId) {
     if (external.length > 0 && external[0].score >= SEMANTIC_DEDUP_THRESHOLD) { skipped++; return null; }
 
     const newId = crypto.randomUUID();
-    const targetClient = item.client_id || clientId;
     await upsertPoint(newId, vector, {
       text: content,
       type: 'fact',
       source_agent: 'consolidation-engine',
-      client_id: targetClient,
+      client_id: clientId,
       category: 'semantic',
       importance: sanitizeImportance(item.importance),
       key: item.key || contentHash,
@@ -320,7 +321,7 @@ async function consolidateBatch(points, clientId) {
     });
 
     if (isKeywordSearchAvailable()) {
-      indexMemory(newId, content, { client_id: targetClient, source_agent: 'consolidation-engine', type: 'fact' })
+      indexMemory(newId, content, { client_id: clientId, source_agent: 'consolidation-engine', type: 'fact' })
         .catch(e => console.error('[consolidation:keyword-index]', e.message));
     }
 
@@ -331,7 +332,7 @@ async function consolidateBatch(points, clientId) {
         value: content,
         content,
         source_agent: 'consolidation-engine',
-        client_id: targetClient,
+        client_id: clientId,
         category: 'semantic',
         importance: sanitizeImportance(item.importance),
         knowledge_category: 'general',
