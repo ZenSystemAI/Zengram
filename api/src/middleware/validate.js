@@ -11,6 +11,7 @@ const MAX_METADATA_SIZE = 10_240; // 10 KB serialized
 const MAX_METADATA_DEPTH = 3;
 const MAX_OBSERVED_BY = 20;
 const MAX_STRING_FIELD_LENGTH = 256;
+const MAX_KEY_LENGTH = 128;
 const TOOL_CALL_CONTROL_MARKUP_RE = /<\/?(?:tool_call|function|arguments?|parameters?|params?|args?)\b/i;
 // containsToolCallControlMarkup reads objects and arrays down to this depth.
 const MARKUP_SCAN_DEPTH = 8;
@@ -133,11 +134,11 @@ export function validateMemoryInput({ type, content, source_agent, importance, m
     || validateKnowledgeCategory(knowledge_category)
     || validateMetadata(metadata)
     || validateClientId(client_id)
-    || validateStringField(key, 'key', 128)
+    || validateStringField(key, 'key', MAX_KEY_LENGTH)
     || validateStringField(subject, 'subject', 256)
     || validateStringField(status_value, 'status_value', 256)
     || validateTemporalFields(valid_from, valid_to)
     || null;
 }
 
-export { AGENT_NAME_REGEX, MARKUP_SCAN_DEPTH, MAX_CONTENT_LENGTH, MAX_OBSERVED_BY, VALID_TYPES, VALID_IMPORTANCE, VALID_KNOWLEDGE_CATEGORIES };
+export { AGENT_NAME_REGEX, MARKUP_SCAN_DEPTH, MAX_CONTENT_LENGTH, MAX_KEY_LENGTH, MAX_OBSERVED_BY, VALID_TYPES, VALID_IMPORTANCE, VALID_KNOWLEDGE_CATEGORIES };
