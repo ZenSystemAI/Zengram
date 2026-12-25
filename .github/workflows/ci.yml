@@ -16,6 +16,20 @@ jobs:
       matrix:
         node-version: [20, 22]
 
+    # Throw-away database for the storage tests (POSTGRES_TEST_URL below).
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -51,6 +65,7 @@ jobs:
           # TZ-sensitive tests read BRAIN_TIMEZONE and stay TZ-agnostic; this just
           # adds realism, it is not expected to change any result.
           TZ: America/Toronto
+          POSTGRES_TEST_URL: postgres://postgres:test@localhost:5432/postgres
 
       - name: Validate MCP server starts
         working-directory: mcp-server
