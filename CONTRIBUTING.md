@@ -42,6 +42,8 @@ cd api
 npm test
 ```
 
+The storage tests need a throw-away PostgreSQL with pgvector and are skipped without one. Set `POSTGRES_TEST_URL` to run them.
+
 Tests cover validation middleware, entity extraction, credential scrubbing, and RRF fusion. All tests must pass before submitting a PR.
 
 ## Project Structure

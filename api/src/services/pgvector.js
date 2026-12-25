@@ -517,6 +517,8 @@ export async function updatePointPayload(pointIds, payloadUpdate, collection) {
 // one statement. Bumps both the promoted column and the mirrored payload keys so
 // the two stay consistent. Used on the hot search path; replaces a read-then-write
 // loop and removes the access_count race.
+// Both uses of $2 start from ::text: PostgreSQL gives a parameter one type, and as a
+// timestamptz the payload would get its text form instead of the ISO string.
 export async function bumpAccessCounts(pointIds, now, collection) {
   const ids = Array.isArray(pointIds) ? pointIds : [pointIds];
   if (ids.length === 0) return;
@@ -524,7 +526,7 @@ export async function bumpAccessCounts(pointIds, now, collection) {
   await pool.query(
     `UPDATE memories
        SET access_count = access_count + 1,
-           last_accessed_at = $2,
+           last_accessed_at = $2::text::timestamptz,
            payload = payload || jsonb_build_object(
              'access_count', COALESCE((payload->>'access_count')::int, 0) + 1,
              'last_accessed_at', $2::text
